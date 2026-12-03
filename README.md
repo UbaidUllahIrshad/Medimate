@@ -87,12 +87,12 @@ Terraform creates the VPC, subnet, routing, Security Group, EC2 instance, and ke
 
 ## Challenges & Fixes
 
-- Frontend routes and API calls need different handling -> NGINX serves the built app with an SPA fallback and proxies `/api/` to the backend.
-- Database data must persist beyond a container or pod restart -> Compose uses a named PostgreSQL volume; Kubernetes uses a StatefulSet with a PVC template.
-- EC2 deployments need to pick up changes pushed to `main` -> GitHub Actions connects over SSH, updates the checkout, and runs `docker compose up -d --build`.
+- **Out-of-memory crashes during Docker builds on `t2.micro` (1 GB RAM):** Building containers directly on a 1 GB RAM EC2 instance froze the server -> Configured a persistent 2 GB Linux swap file (`/swapfile`) on Ubuntu so Docker builds complete reliably without OOM kills.
+- **Protecting SSL keys without breaking container builds:** Committing `frontend/ssl/cert.key` risked leaking private keys, while omitting the folder broke `docker compose up --build` -> Added `frontend/ssl/` to `.gitignore` and generated the OpenSSL certificate and key directly on the EC2 host.
+- **Nginx config drift blocking CI/CD `git pull`:** Editing `frontend/nginx.conf` directly on EC2 caused merge conflicts when GitHub Actions pulled updates from `main` -> Synced all Nginx configuration changes through Git so automated deployments pull and rebuild cleanly.
 
 ## What I Learned
 
-- Compose services can communicate by service name, so the backend uses `postgres-db` as its database host.
-- Kubernetes stateful storage is declared with a StatefulSet `volumeClaimTemplates`, while Compose persistence uses a named volume.
-- An SSH-based GitHub Actions deployment can rebuild containers on EC2 without a separate image-publishing step.
+- Managing memory constraints on small cloud instances (`t2.micro`) using Linux swap space alongside multi-stage Docker builds.
+- Keeping secrets and SSL private keys out of version control while still satisfying build-time file dependencies on the server.
+- Structuring reusable Terraform modules (`networking` and `compute`) and automating EC2 container rebuilds via GitHub Actions on every push to `main`.
